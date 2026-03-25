@@ -154,12 +154,11 @@ def fz3(zrs,vrs,stats=["count","sum", "mean", "std",'min','max'],f_name=None):
     return gdf.agg(stats)
 
 #%% Set variables, NF, or NF list
-#NFs = ['Roosevelt National Forest, CO, USA','Arapaho National Forest']
-NFs = ['Okanogan-Wenatchee National Forest, WA, USA']
-#NFs = ['Tonto National Forest, AZ, USA']
+NFs = ['Roosevelt National Forest, CO, USA','Arapaho National Forest']
 snf=ox.geocode_to_gdf(NFs)
-#get boundary buffer from Arc shapefile
-sa_file = Path(r"C:\Users\joseph.stpeter\Documents\Data\CWI\CWI_Boundary\Okanogan_Wenatchee_WFL_10mi_buffer.shp") #Path(r"C:\Users\joseph.stpeter\Documents\Data\CFR\AGOL_Maps\WCS_CO_Fireshed.shp") 
+
+#get boundary buffer from shapefile, if you have one
+sa_file = Path(r"C:\full\path\to\your\file\Colorado_Study_area.shp") 
 if  sa_file.exists():
     sa_gpd = gpd.read_file(sa_file)
     sa_gpd = sa_gpd.to_crs(epsg=4326)
@@ -175,9 +174,7 @@ else:
     
 #%% Mill location
 # Update dictionary of mills as needed, can even implement a search for mills in OSM landuse-industrial, industrial=sawmill
-Mills = {"Tonto National Forest, AZ, USA":"6500 E Rte 66, Flagstaff, AZ 86004",
-         "Okanogan-Wenatchee National Forest, WA, USA": "4865 OR-35, Hood River, OR 97031",
-         "Roosevelt National Forest, CO, USA":"7860 Diagonal Hwy, Longmont, CO",
+Mills = {"Roosevelt National Forest, CO, USA":"7860 Diagonal Hwy, Longmont, CO",
          "Arapaho National Forest":"7860 Diagonal Hwy, Longmont, CO",
          "Yakama Forest":('46.390489','-120.760813')}
 
@@ -202,14 +199,14 @@ wbdy=ox.features_from_polygon(geo,{'water':['lake','reservoir','pond']})
 #%% Get DEM from py3dep
 dem=py3dep.get_dem(geo,10,4326).expand_dims({'band':1})
 dem=Raster(dem)
-#dem.save(r'C:\Users\joseph.stpeter\Documents\Data\CFR\CFR_elv.tif')
+
 #%% Download PODs from Rest service
 url = r'https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services/Nat_PODs_Public/FeatureServer'
 pods=get_pods(url,gpd.GeoDataFrame(geometry=[geo],crs=snf.crs),layer=1)#select polygon layer (layer 1, most coverage) and generate boundary of each polygon for analysis
-#pods.to_file(r'C:\Users\joseph.stpeter\Documents\Data\CFR\pods\Fireshed_pod_lines', engine='pyogrio')
 
 #%% Clip tree list data and project other datasets to the same projection as the tree list
-tlst=Raster(r'C:\Users\joseph.stpeter\Documents\Data\TreeMap_2022\TreeMap_CONUS_2022\TreeMap_CONUS_2022.tif')
+# Have your Treemap raster saved locally. Can be found here - https://research.fs.usda.gov/firelab/products/dataandtools/treemap-tree-level-model-united-states-forests
+tlst=Raster(r'C:\full\path\to\your\file\TreeMap_CONUS_2022.tif')
 
 ply=ply.to_crs(tlst.crs)
 tlst=clipping.clip(clipping.get_vector(ply),tlst)
@@ -223,6 +220,7 @@ dem=Raster(dem.xdata.rio.reproject_match(tlst.xdata,Resampling = Resampling.bili
 pods=pods.to_crs(tlst.crs)
 
 #%% Machine and Travel Rates Tables
+# Update these numbers to your local rates
 #offroad rates of travel
 sk_r=2.4 # rubber tire skidder in km/hr
 cb_r=3.2 # cable logging in km/hr
@@ -246,10 +244,10 @@ hl_p=1.82 # helicopter payload in tonne
 lt_p=13.3 # log truck payload in tonne
 #%% Step 3: Linking summarized FIA data with tree lists
 t_vls,t_cnt=np.unique(tlst,return_counts=True)
-tree_tbl=pd.read_csv(r'C:\Users\joseph.stpeter\Documents\Data\TreeMap2022_Tree_Table\TreeMap2022_Tree_Table.csv',sep=',') #C:/Users/joseph.stpeter/Documents/Data/SNF_Notebook_data/TreeMap2016_tree_table.csv
+tree_tbl=pd.read_csv(r'C:\full\path\to\your\file\TreeMap2022_Tree_Table\TreeMap2022_Tree_Table.csv',sep=',') 
 #subset data to values in raster
 tree_tbl_sub=tree_tbl[tree_tbl['TM_ID'].isin(t_vls)]#'tm_id'
-rspc=pd.read_csv(r'C:\Users\joseph.stpeter\Documents\Data\REF_SPECIES_jen.csv',delimiter=',').dropna()
+rspc=pd.read_csv(r'C:\full\path\to\your\file\REF_SPECIES_jen.csv',delimiter=',').dropna()
 usp=np.unique(tree_tbl_sub['SPCD'])
 rspc=rspc[rspc['SPCD'].isin(usp)]
 
@@ -275,9 +273,7 @@ tree_tbl_sub['MTYPE']=np.where(tree_tbl_sub['DBH']<5,'regen','merch') #DIA
 l_tree_tbl_sub = tree_tbl_sub[tree_tbl_sub['STATUSCD']==1] # add back in dead for cost, but separate live for revenue
 
 #summarize by plot and leaf type (LTYPE) and keep BAA TONS
-#d = {'BAA':'BAA','TPA_UNADJ':'TPA_UNADJ','AGB':'AGB','SAGB':'SAGB', 'ACTUALHT':'HT'}
 l_tree_sum=l_tree_tbl_sub.groupby(['TM_ID','LTYPE','MTYPE']).agg({'BAA':'sum','Tree_Count':'sum','AGB':'sum','SAGB':'sum', 'ACTUALHT':'mean'})#.rename(columns=d) #tm_id TPA_UNADJ
-#l_tree_sum=(l_tree_tbl_sub.groupby(['tm_id','LTYPE','MTYPE']).sum()[['BAA','TPA_UNADJ','AGB','SAGB']]
 l_tree_sum['ACTUALHT'] = (pd.to_numeric(l_tree_sum['ACTUALHT'], errors='coerce').fillna(0))
 #calculate QMD
 l_tree_sum['QMD'] = ((l_tree_sum['BAA']/l_tree_sum['Tree_Count'])/0.005454)**0.5
@@ -364,7 +360,6 @@ prc=creation.constant_raster(elv,pr_d).astype(float)
 oc=prc
 
 #Additional treatment costs (per/ha)
-#ht_cost=creation.constant_raster(elv,(ht_d*0.09)).astype(float) #0.09ha per cell, removed as duplicate of processing cost
 pf_cost=creation.constant_raster(elv,(pf_d*0.09)).astype(float) #0.09ha per cell
 
 #%% Convert offroad rates to a mulitiplier that can be used to calculate dollars per tonne given distance
@@ -458,7 +453,7 @@ SSD_ls = [SSD_lt_lt,SSD_mod_lt,SSD_strg_lt,SSD_lt_mod,SSD_mod_mod,SSD_strg_mod,S
 SSD_names = ['SSD_lt_lt', 'SSD_mod_lt', 'SSD_strg_lt','SSD_lt_mod', 'SSD_mod_mod', 'SSD_strg_mod','SSD_lt_ex', 'SSD_mod_ex', 'SSD_strg_ex']
 
 #%% Bounds to fuel break SSD for desired future BA condition
-base_output_dir = r"C:\Users\joseph.stpeter\Documents\Data\CWI\Outputs_2"
+base_output_dir = r"C:\full\path\to\your\output\file\Outputs"
 Fuel_break_target=[23,18.37,13.78] #15 BAH is 65.34 BAA, 11.5 BAH is 50.094 BAA, 6.89 BAH is 30.01284 BAA, 23 BAH is 100.188 BAA, 18.37 BAH is 80 BAA, 13.78 BAH is 60 BAA
 
 p_bah_dict = {}
@@ -471,7 +466,6 @@ for ras, ras_name in zip(SSD_ls, SSD_names):
     smt_SSD = raster_tools.focal.focal(ssd_dist, 'mode', 3, 3)
     smt_SSD = smt_SSD.astype(np.int8)
     SSD_masks.append(smt_SSD)
-    #smt_SSD.save(os.path.join(base_output_dir, f"{ras_name}.tif"))#Comment out later
     for tar in Fuel_break_target:
         output_name = f"{ras_name}_{tar}_BA"
         p_bah = (smt_SSD * tar).where(smt_SSD, asp_bah)
