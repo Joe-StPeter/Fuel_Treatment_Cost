@@ -246,7 +246,7 @@ lt_p=13.3 # log truck payload in tonne
 t_vls,t_cnt=np.unique(tlst,return_counts=True)
 tree_tbl=pd.read_csv(r'C:\full\path\to\your\file\TreeMap2022_Tree_Table\TreeMap2022_Tree_Table.csv',sep=',') 
 #subset data to values in raster
-tree_tbl_sub=tree_tbl[tree_tbl['TM_ID'].isin(t_vls)]#'tm_id'
+tree_tbl_sub=tree_tbl[tree_tbl['TM_ID'].isin(t_vls)]# 'TM_ID' for 2022 Treemap, 'tm_id' for 2020 and 2016 Treemap
 rspc=pd.read_csv(r'C:\full\path\to\your\file\REF_SPECIES_jen.csv',delimiter=',').dropna()
 usp=np.unique(tree_tbl_sub['SPCD'])
 rspc=rspc[rspc['SPCD'].isin(usp)]
@@ -255,28 +255,28 @@ rspc=rspc[rspc['SPCD'].isin(usp)]
 tree_tbl_sub=tree_tbl_sub.merge(rspc,on='SPCD')
 
 #calculate basal area ft squared per acre (BAA)
-tree_tbl_sub['BAA']=(tree_tbl_sub['DBH']**2)*0.005454*tree_tbl_sub['Tree_Count']#DIA TPA_UNADJ
+tree_tbl_sub['BAA']=(tree_tbl_sub['DBH']**2)*0.005454*tree_tbl_sub['Tree_Count']# 'DBH' and 'Tree_Count' for 2022 Treemap, 'DIA' and 'TPA_UNADJ' for 2020 and 2016 Treemap
 
 #calculate pounds per acre (AGB)
-tree_tbl_sub['AGB']=(np.exp(tree_tbl_sub['JENKINS_TOTAL_B1'] + tree_tbl_sub['JENKINS_TOTAL_B2'] * np.log(tree_tbl_sub['DBH']*2.54))*2.2046)*tree_tbl_sub['Tree_Count']#bone dry pounds per acre #DIA TPA_UNADJ
+tree_tbl_sub['AGB']=(np.exp(tree_tbl_sub['JENKINS_TOTAL_B1'] + tree_tbl_sub['JENKINS_TOTAL_B2'] * np.log(tree_tbl_sub['DBH']*2.54))*2.2046)*tree_tbl_sub['Tree_Count']#bone dry pounds per acre # 'DBH' and 'Tree_Count' for 2022 Treemap, 'DIA' and 'TPA_UNADJ' for 2020 and 2016 Treemap
 
 #calculate stem pounds per acre (SAGB)
-tree_tbl_sub['SAGB']=(np.exp(tree_tbl_sub['JENKINS_STEM_WOOD_RATIO_B1'] + tree_tbl_sub['JENKINS_STEM_WOOD_RATIO_B2'] / (tree_tbl_sub['DBH']*2.54)))*tree_tbl_sub['AGB']#bone dry pounds per acre #DIA
+tree_tbl_sub['SAGB']=(np.exp(tree_tbl_sub['JENKINS_STEM_WOOD_RATIO_B1'] + tree_tbl_sub['JENKINS_STEM_WOOD_RATIO_B2'] / (tree_tbl_sub['DBH']*2.54)))*tree_tbl_sub['AGB']#bone dry pounds per acre # 'DBH' for 2022 Treemap, 'DIA' for 2020 and 2016 Treemap
 
 #create needle (n) and broad (b) leaf groups (LTYPE)
 tree_tbl_sub['LTYPE']=np.where(tree_tbl_sub['SPCD']<300,"n","b")
 
 #create regen vs merch groups
-tree_tbl_sub['MTYPE']=np.where(tree_tbl_sub['DBH']<5,'regen','merch') #DIA
+tree_tbl_sub['MTYPE']=np.where(tree_tbl_sub['DBH']<5,'regen','merch') # 'DBH' for 2022 Treemap, 'DIA' for 2020 and 2016 Treemap
 
 #split based on status code (live, dead)
 l_tree_tbl_sub = tree_tbl_sub[tree_tbl_sub['STATUSCD']==1] # add back in dead for cost, but separate live for revenue
 
 #summarize by plot and leaf type (LTYPE) and keep BAA TONS
-l_tree_sum=l_tree_tbl_sub.groupby(['TM_ID','LTYPE','MTYPE']).agg({'BAA':'sum','Tree_Count':'sum','AGB':'sum','SAGB':'sum', 'ACTUALHT':'mean'})#.rename(columns=d) #tm_id TPA_UNADJ
+l_tree_sum=l_tree_tbl_sub.groupby(['TM_ID','LTYPE','MTYPE']).agg({'BAA':'sum','Tree_Count':'sum','AGB':'sum','SAGB':'sum', 'ACTUALHT':'mean'})# 'TM_ID' for 2022 Treemap, 'tm_id' for 2020 and 2016 Treemap
 l_tree_sum['ACTUALHT'] = (pd.to_numeric(l_tree_sum['ACTUALHT'], errors='coerce').fillna(0))
 #calculate QMD
-l_tree_sum['QMD'] = ((l_tree_sum['BAA']/l_tree_sum['Tree_Count'])/0.005454)**0.5
+l_tree_sum['QMD'] = ((l_tree_sum['BAA']/l_tree_sum['Tree_Count'])/0.005454)**0.5 # 'Tree_Count' for 2022 Treemap, 'TPA_UNADJ' for 2020 and 2016 Treemap
 
 #%%split out baa, tpa, and biomass types
 plot_nm=(l_tree_sum[(l_tree_sum.index.get_level_values('MTYPE')=='merch')&(l_tree_sum.index.get_level_values('LTYPE')=='n')]).reset_index(level=[1,2])
